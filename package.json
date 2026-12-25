@@ -9,10 +9,17 @@
     "dist"
   ],
   "exports": {
+    "./metadata": {
+      "types": "./dist/metadata.d.cts",
+      "default": "./dist/metadata.cjs"
+    },
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     }
+  },
+  "typesVersions": {
+    "*": { "metadata": ["dist/metadata.d.cts"] }
   },
   "scripts": {
     "prebuild": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\"",

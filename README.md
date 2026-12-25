@@ -19,6 +19,46 @@ import { fetcher } from "@bigfootds/bigfoot-fetcher";
 
 Then, use `fetcher` in place of any fetch function calls. It's a wrapper around fetch!
 
+### Explicit metadata for websites and services
+
+Use the explicit mode on BigfootDS routes. It skips browser detection and environment defaults. Keep the metadata separate from the JSON body and only send fields the receiving route permits.
+
+```js
+import { fetcher } from "@bigfootds/bigfoot-fetcher";
+
+await fetcher(endpoint, {
+  method: "POST",
+  headers: { "content-type": "application/json" },
+  body: JSON.stringify(payload),
+  redirect: "error"
+}, {
+  productName: "@bigfootds/web-bigfootds",
+  platformName: "Website",
+  platformType: "website",
+  contentLanguage: "fr",
+  discoveryRegion: "CA"
+});
+```
+
+For an existing request builder or an injected transport, use the same header function directly. The metadata entry point also works with CommonJS. Set the product name from the local service contract. Keep the bearer token in the route’s credential handling.
+
+```js
+import { metadataHeaders } from "@bigfootds/bigfoot-fetcher/metadata";
+
+const headers = {
+  ...metadataHeaders({ productName: "@bigfootds/ms-news", requestId }),
+  Authorization: `Bearer ${serviceToken}`
+};
+```
+
+Pass a fresh object per request. Never spread inbound headers into options or metadata. Explicit mode preserves existing request and option headers and replaces names supplied by valid metadata. Invalid product or platform labels throw. Malformed optional hints are omitted. The package never reads location, cookies or storage. A service must still authenticate its caller. The optional hints cannot establish residence, eligibility, permissions or account ownership.
+
+- `contentLanguage` accepts a lower-case two or three letter language, optional title-case script and optional upper-case two-letter or three-digit region.
+- `discoveryRegion` accepts an independent upper-case two-letter selection. Omit it when unset. A language alone does not imply a country.
+- `requestId` becomes `x-request-id` and accepts 8 to 64 letters, digits, dots, underscores, colons or hyphens. Use the existing validated correlation ID.
+
+For CORS, grant only the names used on the target endpoint. `METADATA_HEADER_NAMES` lists the three additional headers. The original `BIGFOOT_FETCHER_HEADER_NAMES` export remains unchanged. Never attach caller metadata to third-party or signed storage requests. Run `npm test` to check both modes. Use `npm pack` after the build for local consumers until a reviewed version is published.
+
 ### NodeJS Usage
 
 ```js
@@ -43,26 +83,22 @@ Returned headers:
 
 ### ReactJS Usage
 
-Vite has special config steps that must be done because of the strange way that they handle environment variables.
+For browser builds, prefer the explicit metadata example above. For legacy automatic mode expose only public product fields to the bundle.
 
 ```js
 // vite.config.js
 
-import { defineConfig, loadEnv } from 'vite'
+import { defineConfig } from 'vite'
 import react from '@vitejs/plugin-react'
 import packageJson from "./package.json";
 
 // https://vitejs.dev/config/
-export default defineConfig(({mode}) => {
-
-  const env = loadEnv(mode, process.cwd(), "");
-  let combined = {...env, ...packageJson.bigfootds};
-  console.log(combined);
+export default defineConfig(() => {
 
   return {
     plugins: [react()],
     define: {
-      'process.env':combined
+      'process.env': JSON.stringify(packageJson.bigfootds)
     }
   }
 })

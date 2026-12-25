@@ -1,7 +1,32 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { BIGFOOT_FETCHER_HEADER_NAMES, fetcher } from "../dist/index.js";
+import { BIGFOOT_FETCHER_HEADER_NAMES, fetcher, metadataHeaders } from "../dist/index.js";
+import { metadataHeaders as restrictedHeaders, METADATA_HEADER_NAMES } from "@bigfootds/bigfoot-fetcher/metadata";
+
+test("explicit metadata preserves JSON and credentials without ambient identity or device fields", async () => {
+    const body = JSON.stringify({ example: 1 });
+    await withTestEnv(() => withCapturedFetch(async calls => {
+        await fetcher("https://example.test/resource", {
+            method: "POST", body, headers: { Authorization: "Bearer test", productName: "stale" }
+        }, { productName: "ms-auth", contentLanguage: "zh-Hant", discoveryRegion: "CA", requestId: "request-123" });
+        const { init } = calls[0];
+        assert.equal(init.body, body);
+        assert.deepEqual(Object.fromEntries(init.headers), {
+            authorization: "Bearer test", productname: "ms-auth",
+            contentlanguage: "zh-Hant", discoveryregion: "CA", "x-request-id": "request-123"
+        });
+    }));
+});
+
+test("restricted metadata rejects invalid identity and never guesses or forwards unrelated fields", () => {
+    assert.equal(metadataHeaders, restrictedHeaders);
+    assert.deepEqual(METADATA_HEADER_NAMES, ["contentLanguage", "discoveryRegion", "x-request-id"]);
+    assert.deepEqual(metadataHeaders({ contentLanguage: "fr-CA", Authorization: "untrusted" }), { contentLanguage: "fr-CA" });
+    assert.deepEqual(metadataHeaders({ discoveryRegion: "NZ", requestId: "short" }), { discoveryRegion: "NZ" });
+    assert.deepEqual(metadataHeaders({ contentLanguage: "de\r\n", discoveryRegion: "USA", requestId: "injected\n" }), {});
+    assert.throws(() => metadataHeaders({ productName: "bad\nheader" }), TypeError);
+});
 
 const TEST_ENV = {
     npm_package_config_bigfootds_platformName: "Fetcher Test Platform",

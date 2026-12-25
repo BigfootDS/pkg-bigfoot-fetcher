@@ -13,7 +13,10 @@ import type {
     BigfootFetcherHeaderName,
 } from "@bigfootds/bigfootds-shared-data/data/bigfootFetcher";
 
-export { BIGFOOT_FETCHER_HEADER_NAMES };
+import { metadataHeaders, METADATA_HEADER_NAMES, type RequestMetadata } from "./metadata.cjs";
+
+export { BIGFOOT_FETCHER_HEADER_NAMES, metadataHeaders, METADATA_HEADER_NAMES };
+export type { RequestMetadata };
 export type { BigfootDSConfig, BigfootFetcherHeaderName };
 
 interface NodeReportHeader {
@@ -33,10 +36,16 @@ let cachedNodeReportHeader: NodeReportHeader | null | undefined;
  * @export
  * @param {RequestInfo | URL} requestTarget Preferably just a regular string URL, please.
  * @param {RequestInit} [options] Fetch options. See {@link https://developer.mozilla.org/en-US/docs/Web/API/RequestInit RequestInit} at MDN Web Docs for more info.
+ * @param metadata Pass an explicit object to opt out of browser and process
+ * detection. Caller credentials and request bodies are preserved in both modes.
  * @returns The executing `fetch` function configured with standard BigfootDS-relevant headers.
  */
-export function fetcher(requestTarget: RequestInfo | URL, options: RequestInit = {}): Promise<Response> {
+export function fetcher(requestTarget: RequestInfo | URL, options: RequestInit = {}, metadata?: RequestMetadata): Promise<Response> {
     const headers = createHeaders(requestTarget, options.headers);
+    if (metadata !== undefined) {
+        for (const [name, value] of Object.entries(metadataHeaders(metadata))) headers.set(name, value);
+        return fetch(requestTarget, { ...options, headers });
+    }
     const bigfootDSConfigData = isBrowserRuntime()
         ? getInfoViaBrowser()
         : getInfoViaNode();
